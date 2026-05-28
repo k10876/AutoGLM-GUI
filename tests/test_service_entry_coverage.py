@@ -67,7 +67,12 @@ class FakeActionDevice:
 def test_action_handler_covers_supported_and_error_actions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(action_handler_module, "trace_sleep", lambda *a, **k: None)
+    sleep_durations: list[float] = []
+    monkeypatch.setattr(
+        action_handler_module,
+        "trace_sleep",
+        lambda duration, *a, **k: sleep_durations.append(duration),
+    )
     device = FakeActionDevice()
     confirmations: list[str] = []
     takeovers: list[str] = []
@@ -164,6 +169,11 @@ def test_action_handler_covers_supported_and_error_actions(
     assert handler.execute(
         {"_metadata": "do", "action": "Wait", "duration": "not numeric"}, 100, 200
     ).success
+    assert sleep_durations[-1] == 1.0
+    assert handler.execute(
+        {"_metadata": "do", "action": "Wait", "duration": "5000 seconds"}, 100, 200
+    ).success
+    assert sleep_durations[-1] == 5000.0
     assert handler.execute(
         {"_metadata": "do", "action": "Take_over", "message": "help"}, 100, 200
     ).success

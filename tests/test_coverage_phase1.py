@@ -128,6 +128,18 @@ def _tool_call(arguments: dict[str, object]) -> str:
             {"_metadata": "do", "action": "Wait", "duration": "1 seconds"},
         ),
         (
+            {"action": "wait", "duration": 500},
+            {"_metadata": "do", "action": "Wait", "duration": "500 seconds"},
+        ),
+        (
+            {"action": "wait", "duration": "500 seconds"},
+            {"_metadata": "do", "action": "Wait", "duration": "500 seconds"},
+        ),
+        (
+            {"action": "wait", "duration": "eventually"},
+            {"_metadata": "do", "action": "Wait", "duration": "1 seconds"},
+        ),
+        (
             {"action": "system_button", "button": "home"},
             {"_metadata": "do", "action": "Home"},
         ),

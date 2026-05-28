@@ -264,18 +264,20 @@ class ActionHandler:
         self.device.long_press(x, y)
         return ActionResult(True, False)
 
-    MAX_WAIT_SECONDS = 3000
-
     def _handle_wait(
         self, action: dict[str, Any], width: int, height: int
     ) -> ActionResult:
-        duration_str = action.get("duration", "1 seconds")
+        duration_value = action.get("duration", "1 seconds")
         try:
-            duration = float(duration_str.replace("seconds", "").strip())
-        except ValueError:
+            if isinstance(duration_value, int | float) and not isinstance(
+                duration_value, bool
+            ):
+                duration = float(duration_value)
+            else:
+                duration = float(str(duration_value).replace("seconds", "").strip())
+        except (TypeError, ValueError):
             duration = 1.0
 
-        duration = min(duration, self.MAX_WAIT_SECONDS)
         trace_sleep(
             duration,
             name="sleep.wait_action",

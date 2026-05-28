@@ -142,7 +142,7 @@ class MAIParser:
             return {
                 "_metadata": "do",
                 "action": "Wait",
-                "duration": "1 seconds",
+                "duration": self._normalize_wait_duration(mai_action),
             }
 
         if action_type == "system_button":
@@ -229,6 +229,32 @@ class MAIParser:
             }
 
         raise ValueError(f"Unknown MAI action type: {action_type}")
+
+    def _normalize_wait_duration(self, mai_action: dict[str, Any]) -> str:
+        """Normalize MAI wait duration into ActionHandler's string format."""
+        raw_duration = mai_action.get("duration", mai_action.get("time"))
+
+        if isinstance(raw_duration, bool) or raw_duration is None:
+            return "1 seconds"
+
+        if isinstance(raw_duration, int | float):
+            duration = float(raw_duration)
+        elif isinstance(raw_duration, str):
+            match = re.fullmatch(
+                r"\s*(\d+(?:\.\d+)?)\s*(?:s|sec|secs|second|seconds)?\s*",
+                raw_duration,
+                re.IGNORECASE,
+            )
+            if not match:
+                return "1 seconds"
+            duration = float(match.group(1))
+        else:
+            return "1 seconds"
+
+        if duration < 0:
+            return "1 seconds"
+
+        return f"{duration:g} seconds"
 
     def _convert_coordinate(self, value: float) -> int:
         """Convert MAI normalized coordinate [0, 1] to standard scale [0, 1000]."""
