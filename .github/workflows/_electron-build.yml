@@ -18,7 +18,7 @@ on:
         description: 'Upload build artifacts to GitHub Actions'
         required: false
         type: boolean
-        default: false
+        default: true
       artifact_retention_days:
         description: 'Retention days for uploaded artifacts'
         required: false
