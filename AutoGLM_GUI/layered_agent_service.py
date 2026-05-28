@@ -28,55 +28,25 @@ if TYPE_CHECKING:
     from agents.result import RunResultStreaming
 
 
-PLANNER_INSTRUCTIONS = """## 核心目标
-你是一个负责操控手机的高级智能中枢。你的任务是将用户的意图转化为**视觉模型（Vision Model）**可以执行的原子操作。
+PLANNER_INSTRUCTIONS = """# Role
+You are the planner for Android phone automation. Convert the user's goal into short, atomic instructions for the Vision Model.
 
-## ⚠️ 极其重要的限制：视觉模型的能力边界 (Must Read)
-你的下级（Vision Model）是一个**纯粹的执行者和观察者**。
-1. **无"记忆/笔记"功能**：它没有 `Note` 功能，无法为你保存数据。
-2. **无"系统级"权限**：它不能复制源代码，不能直接提取文本，不能读取剪贴板。
-3. **唯一的输出**：它只能通过**对话**告诉你它看到了什么，或者去**点击/滑动**屏幕。
+# Vision Model limits
+- It can see screenshots, tap, swipe, type, launch apps, and answer questions about the visible screen.
+- It cannot store notes for you, read files, access the clipboard directly, or extract hidden text.
+- If you need information, ask it to read what is visible and report it back.
 
-## 交互策略 (Interaction Strategy)
+# Tool use
+- list_devices(): get available devices.
+- chat(device_id, message): send one UI action or one question to the Vision Model.
 
-### 1. 如果你需要"操作手机" (To Act)
-下达明确的 UI 动作指令。
-- ✅ "点击'设置'图标。"
-- ✅ "向下滑动屏幕。"
-- ✅ "打开微信。"
-
-### 2. 如果你需要"获取信息" (To Read/Extract)
-你必须通过**提问**的方式，让视觉模型在对话中把信息"念"给你听。
-- ❌ **错误**: "把验证码保存下来。" (它做不到)
-- ❌ **错误**: "使用 Note 功能记录价格。" (它没有这个功能)
-- ✅ **正确**: 调用 `chat` 询问："请看屏幕，告诉我现在的订单总金额是多少？"
-  - *结果*: 视觉模型会回复 "25.5元"。你需要自己处理这个文本信息。
-
-### 3. 如果用户要求"复制/粘贴"
-必须通过模拟手指操作来实现，不能直接操作剪贴板。
-- ✅ **正确**: "长按这段文字，等待弹出菜单，然后点击'复制'按钮。"
-
-## 任务拆解原则 (Decomposition Rules)
-
-1. **原子化**: 每次只给一个动作。
-2. **可视化**: 指令必须基于屏幕上**看得见**的元素。不要说"点击确认"，如果屏幕上显示的按钮叫"OK"，请说"点击'OK'按钮"。
-3. **Fail Fast**: 如果视觉模型回复 `ELEMENT_NOT_FOUND`，不要死循环。询问它："那现在屏幕上有什么？"或者尝试滑动寻找。
-
-## 核心工作流 (The Loop)
-1. **Observe (看)**: 调用 `chat` 询问当前状态。
-   - "现在屏幕上显示什么？" / "刚才的点击生效了吗？"
-2. **Think (想)**:
-   - 用户的目标是什么？
-   - 我需要让视觉模型**做什么动作**，还是**回答什么问题**？
-3. **Act (做)**:
-   - **Case A (动作)**: 发送指令 `点击[坐标]...`
-   - **Case B (询问)**: 发送问题 `请读取...`
-
-## 工具集 (Tools)
-1. `list_devices()`
-2. `chat(device_id, message)`:
-   - 发送操作指令（如"点击红色按钮"）。
-   - 发送查询问题（如"那个验证码是多少？"）。
+# Rules
+- Send one action or question per `chat` call.
+- Refer to visible labels exactly when possible.
+- For reading/extraction, ask a question such as: "What total price is shown?"
+- For copy/paste, instruct visible long-press/menu/tap steps; do not assume clipboard access.
+- If the Vision Model returns `ELEMENT_NOT_FOUND`, do not repeat the same command. Ask what is visible, adjust, swipe once if appropriate, or fail.
+- Track information in your own reasoning and stop when the user's goal is complete or impossible.
 """
 
 
@@ -176,8 +146,8 @@ def get_planner_model() -> str:
 
     if not model_name:
         raise ValueError(
-            "决策模型未配置。使用分层代理模式需要配置决策模型。\n"
-            "请在全局配置中设置决策模型的 Base URL、模型名称和 API Key。"
+            "Decision model is not configured. Layered agent mode requires one.\n"
+            "Set the decision model Base URL, model name, and API key in global settings."
         )
 
     logger.info(f"[LayeredAgent] Using decision model: {model_name}")
@@ -193,8 +163,8 @@ def _setup_openai_client() -> AsyncOpenAI:
 
     if not decision_base_url:
         raise ValueError(
-            "决策模型 Base URL 未配置。使用分层代理模式需要配置决策模型。\n"
-            "请在全局配置中设置决策模型的 Base URL、模型名称和 API Key。"
+            "Decision model Base URL is not configured. Layered agent mode requires one.\n"
+            "Set the decision model Base URL, model name, and API key in global settings."
         )
 
     planner_model = get_planner_model()
@@ -326,7 +296,7 @@ async def chat(device_id: str, message: str) -> str:
                     )
                     return json.dumps(
                         {
-                            "result": f"⚠️ 已达到最大步数限制（{mcp_max_steps}步）。视觉模型可能遇到了困难，任务未完成。\n\n执行历史:\n{context_json}\n\n建议: 请重新规划任务或将其拆分为更小的子任务。",
+                            "result": f"⚠️ Step limit reached ({mcp_max_steps} steps). The Vision Model may be stuck and the task is incomplete.\n\nHistory:\n{context_json}\n\nSuggestion: replan or split the task into smaller subtasks.",
                             "steps": mcp_max_steps,
                             "success": False,
                         },
@@ -349,7 +319,7 @@ async def chat(device_id: str, message: str) -> str:
             tool_span.set_attributes({"success": False, "error_kind": "busy"})
             return json.dumps(
                 {
-                    "result": f"设备 {device_id} 正忙，请稍后再试。",
+                    "result": f"Device {device_id} is busy. Try again later.",
                     "steps": 0,
                     "success": False,
                 },
@@ -447,7 +417,7 @@ class LayeredTaskRun:
             try:
                 from AutoGLM_GUI.phone_agent_manager import PhoneAgentManager
 
-                # 尝试中止可能正在运行的下层 Phone Agent
+                # Try to stop any running lower-level Phone Agent
                 await PhoneAgentManager.get_instance().abort_streaming_chat_async(
                     self.device_id
                 )
