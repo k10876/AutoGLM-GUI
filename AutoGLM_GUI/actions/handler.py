@@ -264,7 +264,7 @@ class ActionHandler:
         self.device.long_press(x, y)
         return ActionResult(True, False)
 
-    MAX_WAIT_SECONDS = 30
+    MAX_WAIT_SECONDS = 3000
 
     def _handle_wait(
         self, action: dict[str, Any], width: int, height: int
