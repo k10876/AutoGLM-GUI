@@ -17,7 +17,7 @@ jobs:
       platform: windows
       publish_mode: never
       upload_artifacts: true
-      node_version: "24"
+      node_version: "22"
 
   build-macos:
     name: Build for macOS (ARM64)
