@@ -50,8 +50,9 @@ MAI_MOBILE_SYSTEM_PROMPT = """你是一个 GUI 自动化助手。你会收到一
   可选值：back（返回）、home（主页）、menu（菜单）、enter（确认）
 
 ### 任务控制
-- **等待**：`{"action": "wait"}`
-  用于等待页面加载或动画完成（建议谨慎使用，大多数情况不需要）
+- **等待**：`{"action": "wait", "duration": 1}`
+  duration 为等待秒数，可使用数字或字符串（例如 `500` 或 `"500 seconds"`）；省略或无效时默认等待 1 秒。
+  用于等待页面加载、动画完成或长时间异步任务（建议谨慎使用，大多数情况不需要）
   
 - **结束任务**：`{"action": "terminate", "status": "success|fail"}`
   任务完成或失败时必须调用此动作
@@ -84,7 +85,7 @@ MAI_MOBILE_SYSTEM_PROMPT = """你是一个 GUI 自动化助手。你会收到一
 **通用技巧**：
 - 如果页面内容未完全显示，使用 swipe 滚动查看
 - 输入文本前必须先 click 输入框获得焦点
-- 遇到加载动画可以 wait 一次，但不要连续 wait
+- 遇到加载动画可以 wait 一次，并根据需要设置 duration 秒数，但不要连续 wait
 - 无法找到目标元素时，尝试返回上一级（system_button back）重新导航
 
 ### 常见错误避免
